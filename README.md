@@ -61,6 +61,7 @@ ChessboardKit renders the chessboard based on the provided FEN string and update
       - [Flip The Board for Player Perspective](#flip-the-board-for-player-perspective)
       - [Highlighting Squares](#highlighting-squares)
       - [Legal Move Highlighting](#legal-move-highlighting)
+      - [Custom Piece Images](#custom-piece-images)
       - [Waiting State and Avoiding User Interaction](#waiting-state-and-avoiding-user-interaction)
       - [Pawn Promotion](#pawn-promotion)
       - [Fen Validation](#fen-validation)
@@ -302,6 +303,19 @@ chessboardModel.highlightLegalMoves = false
 
 The legal move dots are displayed using the `legalMove` color from your color scheme, which can be customized (see [Color Schemes](#color-schemes)).
 
+#### Custom Piece Images
+
+ChessboardKit draws its built-in pieces by default. To use your own piece set, return an `Image` for each piece; return `nil` to fall back to the built-in piece:
+
+```swift
+chessboardModel.pieceImage = { piece in
+    let name = "\(piece.color == .white ? "w" : "b")\(piece.kind.rawValue.uppercased())"
+    return Image(name) // e.g. "wK", "bN" from your app's asset catalog
+}
+```
+
+The image is also used in the promotion picker.
+
 #### Waiting State and Avoiding User Interaction
 
 Indicate a waiting state on the board:
@@ -361,6 +375,7 @@ If you want `Chessboard` view to check the legality of moves, you can enable it 
 - `shouldFlipBoard`: `Bool` - Whether the board should be flipped based on perspective
 - `movingPiece`: `(piece: Piece, from: BoardSquare, to: BoardSquare)?` - Piece currently being animated
 - `onMove`: `(Move, Bool, String, String, String, PieceKind?) -> Void` - Callback for moves
+- `pieceImage`: `(Piece) -> Image?` - Custom image for a piece; `nil` uses the built-in pieces (default: always `nil`)
 
 ### Methods
 

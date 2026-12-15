@@ -97,6 +97,9 @@ public class ChessboardModel {
     
     public var onMove: (Move, Bool, String, String, String, PieceKind? ) -> Void = { _, _, _, _, _, _ in }
     
+    /// Returns the image to draw for a piece, or nil to use the built-in pieces.
+    public var pieceImage: (Piece) -> Image? = { _ in nil }
+    
     public var dropTarget: (row: Int, column: Int)?
     
     public func setFen(_ fen: String, lan: String? = nil) {
@@ -428,10 +431,11 @@ public struct Chessboard: View {
                             
                             chessboardModel.absentePromotionPicker()
                         } label: {
-                            let imageName = "\((chessboardModel.promotionPiece?.color ?? chessboardModel.perspective) == PieceColor.white ? "w" : "b")\(String(describing: piece).uppercased())"
+                            let color = chessboardModel.promotionPiece?.color ?? chessboardModel.perspective
+                            let imageName = "\(color == PieceColor.white ? "w" : "b")\(String(describing: piece).uppercased())"
                             
                             ZStack {
-                                Image(piece: imageName)
+                                (chessboardModel.pieceImage(Piece(kind: PieceKind(rawValue: piece)!, color: color)) ?? Image(piece: imageName))
                                     .resizable()
                                     .frame(width: chessboardModel.size / 8,
                                             height: chessboardModel.size / 8)
@@ -668,7 +672,7 @@ private struct ChessPieceView: View {
             if let piece {
                 let imageName = "\(piece.color == PieceColor.white ? "w" : "b")\(String(describing: piece).uppercased())"
                 
-                Image(piece: imageName)
+                (chessboardModel.pieceImage(piece) ?? Image(piece: imageName))
                     .resizable()
                     .scaledToFit()
                     .scaleEffect(0.85)
