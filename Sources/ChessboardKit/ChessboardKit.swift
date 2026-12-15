@@ -70,6 +70,9 @@ public class ChessboardModel {
     public var currentMove: Move? = nil
     public var prevMove: Move? = nil
     
+    /// How long a piece takes to slide when `setFen` is given a `lan`, in seconds.
+    public var moveAnimationDuration: TimeInterval = 0.5
+    
     public var promotionPiece: Piece?
     public var promotionSourceSquare: String?
     public var promotionTargetSquare: String?
@@ -322,7 +325,7 @@ private struct MovingPieceView: View {
                     position = CGPoint(x: chessboardModel.size / 16 + chessboardModel.size / 8 * CGFloat(chessboardModel.shouldFlipBoard ? 7 - movingPiece.from.column : movingPiece.from.column),
                                        y: chessboardModel.size / 16 + chessboardModel.size / 8 * CGFloat(chessboardModel.shouldFlipBoard ? movingPiece.from.row : 7 - movingPiece.from.row))
                     
-                    withAnimation(.easeInOut(duration: 0.5)) {
+                    withAnimation(.easeInOut(duration: chessboardModel.moveAnimationDuration)) {
                         position = CGPoint(x: chessboardModel.size / 16 + chessboardModel.size / 8 * CGFloat(chessboardModel.shouldFlipBoard ? 7 - movingPiece.to.column : movingPiece.to.column),
                                            y: chessboardModel.size / 16 + chessboardModel.size / 8 * CGFloat(chessboardModel.shouldFlipBoard ? movingPiece.to.row : 7 - movingPiece.to.row))
                     } completion: {
