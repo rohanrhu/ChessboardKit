@@ -15,7 +15,7 @@ import SwiftUI
 import ChessKit
 
 public let EMPTY_FEN = "8/8/8/8/8/8/8/8 w - - 0 1"
-public let INITIAL_FEN = "rnbqkb1r/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 1"
+public let INITIAL_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 public struct BoardSquare: Identifiable, Hashable {
     public var row: Int
@@ -79,6 +79,9 @@ public class ChessboardModel {
     
     public var movingPiece: (piece: Piece, from: BoardSquare, to: BoardSquare)?
     
+    // The move just dropped by dragging; that piece is already on its target, so `setFen` doesn't slide it again.
+    @ObservationIgnored var droppedLan: String?
+    
     public init(fen: String = EMPTY_FEN,
                 perspective: PieceColor = .white,
                 colorScheme: ChessboardColorScheme = .light,
@@ -94,13 +97,21 @@ public class ChessboardModel {
     
     public var onMove: (Move, Bool, String, String, String, PieceKind? ) -> Void = { _, _, _, _, _, _ in }
     
+    /// Returns the image to draw for a piece, or nil to use the built-in pieces.
+    public var pieceImage: (Piece) -> Image? = { _ in nil }
+    
     public var dropTarget: (row: Int, column: Int)?
     
     public func setFen(_ fen: String, lan: String? = nil) {
         prevMove = currentMove
         currentMove = lan == nil ? nil : Move(string: lan!)
         
-        if currentMove != nil {
+        let isDropped = lan != nil && lan?.prefix(4) == droppedLan?.prefix(4)
+        if lan != nil {
+            droppedLan = nil
+        }
+        
+        if currentMove != nil && !isDropped {
             let pieces = game.position.board.enumeratedPieces()
             let squareAndPiece = pieces.first { $0.0 == currentMove?.from }
             
@@ -420,27 +431,15 @@ public struct Chessboard: View {
                             
                             chessboardModel.absentePromotionPicker()
                         } label: {
-                            let imageName = "\(chessboardModel.perspective == PieceColor.white ? "w" : "b")\(String(describing: piece).uppercased())"
+                            let color = chessboardModel.promotionPiece?.color ?? chessboardModel.perspective
+                            let imageName = "\(color == PieceColor.white ? "w" : "b")\(String(describing: piece).uppercased())"
                             
                             ZStack {
-                                AsyncImage(url: Bundle.module.url(forResource: imageName, withExtension: "png")) { phase in
-                                    if let image = phase.image {
-                                        image
-                                            .resizable()
-                                            .frame(width: chessboardModel.size / 8,
-                                                    height: chessboardModel.size / 8)
-                                            .contentShape(Rectangle())
-                                    } else if phase.error != nil {
-                                        Text("\(piece)")
-                                            .foregroundStyle(piece == "w" ? Color.white : Color.black)
-                                            .font(.system(size: 18))
-                                            .scaledToFit()
-                                            .contentShape(Rectangle())
-                                    } else {
-                                        ProgressView()
-                                            .scaleEffect(0.85)
-                                    }
-                                }
+                                (chessboardModel.pieceImage(Piece(kind: PieceKind(rawValue: piece)!, color: color)) ?? Image(piece: imageName))
+                                    .resizable()
+                                    .frame(width: chessboardModel.size / 8,
+                                            height: chessboardModel.size / 8)
+                                    .contentShape(Rectangle())
                             }
                             .padding(5)
                         }
@@ -673,25 +672,11 @@ private struct ChessPieceView: View {
             if let piece {
                 let imageName = "\(piece.color == PieceColor.white ? "w" : "b")\(String(describing: piece).uppercased())"
                 
-                AsyncImage(url: Bundle.module.url(forResource: imageName, withExtension: "png")) { phase in
-                    if let image = phase.image {
-                        image
-                            .resizable()
-                            .scaledToFit()
-                            .scaleEffect(0.85)
-                            .contentShape(Rectangle())
-                    } else if phase.error != nil {
-                        Text("\(piece)")
-                            .foregroundStyle(piece.color == PieceColor.white ? Color.white : Color.black)
-                            .font(.system(size: 18))
-                            .scaledToFit()
-                            .scaleEffect(0.85)
-                            .contentShape(Rectangle())
-                    } else {
-                        ProgressView()
-                            .scaleEffect(0.85)
-                    }
-                }
+                (chessboardModel.pieceImage(piece) ?? Image(piece: imageName))
+                    .resizable()
+                    .scaledToFit()
+                    .scaleEffect(0.85)
+                    .contentShape(Rectangle())
             } else {
                 Color.clear.contentShape(Rectangle())
             }
@@ -716,7 +701,8 @@ private struct ChessPieceView: View {
         if isSelected {
             chessboardModel.selectedSquare = nil
             chessboardModel.clearLegalMoveHighlights()
-        } else if piece != nil && chessboardModel.selectedSquare == nil {
+        } else if let piece, piece.color == chessboardModel.turn {
+            // Tapping another piece of the side to move switches the selection instead of trying a move.
             chessboardModel.selectedSquare = isSelected ? nil: BoardSquare(row: square.row, column: square.column)
             if chessboardModel.selectedSquare != nil {
                 chessboardModel.updateLegalMoveHighlights(for: BoardSquare(row: square.row, column: square.column))
@@ -732,6 +718,7 @@ private struct ChessPieceView: View {
             let move = Move(string: lan)
             let isLegal = chessboardModel.game.legalMoves.contains(move)
             
+            chessboardModel.droppedLan = nil
             chessboardModel.deselect()
             chessboardModel.clearLegalMoveHighlights()
             
@@ -823,6 +810,8 @@ private struct ChessPieceView: View {
                 let move = Move(string: lan)
                 let isLegal = chessboardModel.game.legalMoves.contains(move)
                 
+                chessboardModel.droppedLan = lan
+                
                 withAnimation {
                     offset = .zero
                 }
@@ -853,5 +842,17 @@ private struct ChessPieceView: View {
 public extension View {
     func modifier<ModifiedContent: View>(@ViewBuilder content: (_ content: Self) -> ModifiedContent) -> ModifiedContent {
         content(self)
+    }
+}
+
+extension Image {
+    // Loads synchronously, so pieces never flash a loading state.
+    // `Image(_:bundle:)` is not used because on macOS it only finds asset catalog images, not loose PNGs.
+    init(piece name: String) {
+        #if canImport(UIKit)
+        self.init(uiImage: UIImage(named: name, in: .module, with: nil) ?? UIImage())
+        #else
+        self.init(nsImage: Bundle.module.image(forResource: name) ?? NSImage())
+        #endif
     }
 }
