@@ -248,20 +248,16 @@ let currentFen = chessboardModel.fen
 
 #### Sliding Animation for Piece Movements
 
-When you use the `setFen` method by providing `lan` parameter too within SwiftUI's `withAnimation`, you can animate the chess movements.
+When you call the `setFen` method with the `lan` parameter too, the moved piece slides from its source square to its target square.
 
 ```swift
-withAnimation {
-    chessboardModel.setFen("New FEN string", lan: "Move LAN string")
-}
+chessboardModel.setFen("New FEN string", lan: "Move LAN string")
 ```
 
-You can also use any animation with the `withAnimation` block.
+The slide takes 0.5 seconds by default. To change its duration (in seconds):
 
 ```swift
-withAnimation(.bouncy(duration: 1.)) {
-    chessboardModel.setFen("New FEN string", lan: "Move LAN string")
-}
+chessboardModel.moveAnimationDuration = 0.2
 ```
 
 #### Flip The Board for Player Perspective
@@ -353,6 +349,7 @@ If you want `Chessboard` view to check the legality of moves, you can enable it 
 - `selectedSquare`: `BoardSquare?` - The currently selected square on the board
 - `hintedSquares`: `Set<BoardSquare>` - A set of squares that are highlighted
 - `highlightLegalMoves`: `Bool` - Whether to highlight legal moves when a piece is selected or dragged (default: `true`)
+- `moveAnimationDuration`: `TimeInterval` - How long a piece slides when `setFen` is given a `lan`, in seconds (default: `0.5`)
 - `legalMoveSquares`: `Set<BoardSquare>` - A set of squares that represent legal move destinations
 - `showPromotionPicker`: `Bool` - Whether the promotion picker is currently displayed
 - `game`: `Game` - The underlying chess game object
