@@ -79,6 +79,9 @@ public class ChessboardModel {
     
     public var movingPiece: (piece: Piece, from: BoardSquare, to: BoardSquare)?
     
+    // The move just dropped by dragging; that piece is already on its target, so `setFen` doesn't slide it again.
+    @ObservationIgnored var droppedLan: String?
+    
     public init(fen: String = EMPTY_FEN,
                 perspective: PieceColor = .white,
                 colorScheme: ChessboardColorScheme = .light,
@@ -100,7 +103,12 @@ public class ChessboardModel {
         prevMove = currentMove
         currentMove = lan == nil ? nil : Move(string: lan!)
         
-        if currentMove != nil {
+        let isDropped = lan != nil && lan?.prefix(4) == droppedLan?.prefix(4)
+        if lan != nil {
+            droppedLan = nil
+        }
+        
+        if currentMove != nil && !isDropped {
             let pieces = game.position.board.enumeratedPieces()
             let squareAndPiece = pieces.first { $0.0 == currentMove?.from }
             
@@ -706,6 +714,7 @@ private struct ChessPieceView: View {
             let move = Move(string: lan)
             let isLegal = chessboardModel.game.legalMoves.contains(move)
             
+            chessboardModel.droppedLan = nil
             chessboardModel.deselect()
             chessboardModel.clearLegalMoveHighlights()
             
@@ -796,6 +805,8 @@ private struct ChessPieceView: View {
                 let lan = "\(sourceSquare)\(targetSquare)"
                 let move = Move(string: lan)
                 let isLegal = chessboardModel.game.legalMoves.contains(move)
+                
+                chessboardModel.droppedLan = lan
                 
                 withAnimation {
                     offset = .zero
